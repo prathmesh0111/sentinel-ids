@@ -635,18 +635,44 @@ class SecurityEngine {
           seen.add(key)
           return true
         })
-        await db.securityEvent.createMany({
-          data: deduped.map((e) => ({
-            ip: e.ip,
-            userId: e.userId ?? null,
-            username: e.username ?? null,
-            type: e.type as never,
-            severity: e.severity,
-            title: e.title,
-            details: (e.details ?? {}) as never,
-          })),
-          skipDuplicates: true,
-        })
+        // FK safety: SecurityEvent.ip references IpAddress.ip. Events can carry
+        // addresses that never flow through trackRequest (e.g. ip='system' for
+        // ML training events) — materialise those rows first, or createMany
+        // throws P2003 and the WHOLE event batch is lost.
+        const ensuredIps = new Set(dirty.map((d) => d.ip))
+        for (const ip of [...new Set(deduped.map((e) => e.ip))]) {
+          if (ensuredIps.has(ip)) continue
+          try {
+            await db.ipAddress.upsert({
+              where: { ip },
+              update: {},
+              create:
+                ip === 'system'
+                  ? { ip, isValid: true, isPrivate: true, country: 'Internal', city: 'System', isp: 'Sentinel IDS', riskScore: 0, threatLabel: 'Clean' }
+                  : { ip, isValid: true, isPrivate: false, riskScore: 0, threatLabel: 'Clean' },
+            })
+            ensuredIps.add(ip)
+          } catch { /* per-item fallback below skips it too */ }
+        }
+        const eventData = deduped.map((e) => ({
+          ip: e.ip,
+          userId: e.userId ?? null,
+          username: e.username ?? null,
+          type: e.type as never,
+          severity: e.severity,
+          title: e.title,
+          details: (e.details ?? {}) as never,
+        }))
+        try {
+          await db.securityEvent.createMany({ data: eventData, skipDuplicates: true })
+        } catch {
+          // batch insert failed (races / vanished rows) — save what we can
+          let saved = 0
+          for (const data of eventData) {
+            try { await db.securityEvent.create({ data }); saved++ } catch { /* skip unreferencable event */ }
+          }
+          console.warn(`[engine] event batch partially saved (${saved}/${eventData.length})`)
+        }
         void this.broadcast(deduped)
       }
 
