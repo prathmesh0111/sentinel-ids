@@ -56,7 +56,7 @@ async function runTraining(opts: { minSamples: number; force?: boolean }): Promi
     }
     const featureNames = named.length ? named : undefined
     const payload = {
-      version: (await db.modelArtifact.aggregate({ _max: { version: true } }))._max.version ?? 0 + 1,
+      version: ((await db.modelArtifact.aggregate({ _max: { version: true } }))._max.version ?? 0) + 1, // `?? 0 + 1` parses as `?? (0 + 1)` — artifact would carry the previous version
       featureNames,
       samples: samples.map((s) => {
         const fObj = s.features as Record<string, number>

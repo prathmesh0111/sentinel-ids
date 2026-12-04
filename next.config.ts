@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
       beforeFiles: [{ source: '/api/:path*', destination: `${backend}/api/:path*` }],
     }
   },
-  output: "standalone",
+  // No `output: "standalone"`: Render serves this app with `next start`, and that pairing is what Next.js warns about on boot.
   /* config options here */
   typescript: {
     ignoreBuildErrors: true,

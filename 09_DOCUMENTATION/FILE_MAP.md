@@ -33,7 +33,7 @@ inside `src/` — the Next.js framework requires those exact locations.
 | `run_application.bat` | One-click Windows launcher: kills stale processes holding ports 3000/3003, installs dependencies on first run, creates `.env`, boots PostgreSQL (`boot-db.mjs`), starts the realtime stream service and the web app, then opens the browser. |
 | `package.json` | Node manifest and npm scripts: `dev` (pg-start + next dev), `db:push` (pg-start + prisma db push + seed), `stream` (socket.io service), `db:generate`, `postinstall` (prisma generate). Prisma schema is pinned to `05_DATABASE/schema/schema.prisma`. |
 | `tsconfig.json` | TypeScript config holding the path aliases that connect the numbered folders into the app (see section 1). |
-| `next.config.ts` | Next.js config: `output: "standalone"`, ignores TS build errors, React strict mode off. |
+| `next.config.ts` | Next.js config: on Vercel (`BACKEND_URL` set) proxies every `/api/*` request to the Render backend, ignores TS build errors, React strict mode off. |
 | `tailwind.config.ts` / `postcss.config.mjs` / `eslint.config.mjs` / `components.json` | Tailwind + shadcn/ui tooling configuration. |
 | `requirements.txt` | Python dependencies for the ML trainer only: scikit-learn >= 1.4, numpy >= 1.26. |
 | `.env` | Local secrets (DATABASE_URL, SESSION_SECRET). Auto-created from `07_CONFIGURATION/env.example` by the launcher. |
