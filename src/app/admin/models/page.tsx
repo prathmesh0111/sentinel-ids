@@ -61,7 +61,7 @@ export default function ModelsPage() {
       if (r.ok) {
         toast({
           title: 'Models retrained',
-          description: `v${j.version} — RF: ${j.rfTrained ? 'trained' : 'skipped'}, IF: ${j.ifTrained ? 'trained' : 'skipped'} on ${j.samples} real samples in ${(j.trainingMs / 1000).toFixed(1)}s`,
+          description: `v${j.version} — RF: ${j.rfTrained ? 'trained' : 'skipped — needs real attack and normal samples'}, IF: ${j.ifTrained ? 'trained' : 'skipped'} on ${j.samples} real samples in ${(j.trainingMs / 1000).toFixed(1)}s`,
         })
       } else {
         toast({ title: 'Retrain skipped', description: j.error, variant: 'destructive' })
@@ -74,6 +74,16 @@ export default function ModelsPage() {
 
   const rf = data?.live.rf
   const ifm = data?.live.if
+  // Mirrors the trainer's gate: the Random Forest needs ≥20 labeled samples AND both
+  // classes among them — it cannot train until the live site has seen a real attack.
+  const labeled = data ? data.samples.attack + data.samples.normal : 0
+  const rfReason = !data
+    ? '…'
+    : data.samples.attack === 0
+      ? `Waiting for its first real attack sample — the model can only learn an attack from a real one (0 attack · ${data.samples.normal} normal so far)`
+      : labeled < 20
+        ? `Trains once ≥20 labeled samples exist (${labeled} so far)`
+        : 'Enough real samples — trains at the next retraining'
   const importances = (rf?.metrics?.featureImportances ?? {}) as Record<string, number>
   const impData = Object.entries(importances).map(([name, v]) => ({ name: name.replaceAll('_', ' '), value: Number(v) * 100 })).sort((a, b) => b.value - a.value).slice(0, 11)
 
@@ -106,7 +116,7 @@ export default function ModelsPage() {
               {rf ? `${Math.round((Number(rf.metrics.testAccuracy ?? rf.metrics.trainAccuracy) || 0) * 100)}%` : '—'}
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
-              {rf ? `test accuracy · precision ${rf.metrics.precision ?? '—'} · recall ${rf.metrics.recall ?? '—'}` : 'Trains once ≥20 labeled samples exist'}
+              {rf ? `test accuracy · precision ${rf.metrics.precision ?? '—'} · recall ${rf.metrics.recall ?? '—'}` : rfReason}
             </div>
           </CardContent>
         </Card>
